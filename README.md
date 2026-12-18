@@ -2,7 +2,7 @@
 
 
 Winter relief coordination built on AWS Lambda, DynamoDB, and Amazon Bedrock — prioritizing urgent shelter needs and preventing double-dispatched volunteer pickups.
-
+**Live Demo:** https://velvety-lily-fb17ac.netlify.app
 ## Problem
 On severe winter nights, shelters face sudden blanket shortages while volunteers stand by with supplies. Manual coordination via calls and spreadsheets causes missed urgent needs and double-dispatches where two volunteers head to the same stop.
 
