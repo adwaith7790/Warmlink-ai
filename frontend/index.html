@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WarmLink AI — Predictive Winter Relief</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body { font-family: 'Inter', sans-serif; margin: 0; }
+
+    /* Guaranteed dark winter gradient background (inline-safe) */
+    #introScreen {
+      background-color: #06182c;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(56,189,248,0.28) 0%, transparent 42%),
+        radial-gradient(circle at 88% 22%, rgba(99,102,241,0.26) 0%, transparent 44%),
+        radial-gradient(circle at 50% 95%, rgba(14,165,233,0.2) 0%, transparent 45%),
+        linear-gradient(155deg, #041222 0%, #0a2a4a 52%, #114470 100%);
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Animated falling snow particles */
+    .snowflake {
+      position: absolute;
+      top: -12px;
+      color: rgba(255, 255, 255, 0.75);
+      user-select: none;
+      pointer-events: none;
+      animation: fall linear infinite;
+      z-index: 1;
+    }
+    @keyframes fall {
+      0% { transform: translateY(-10px) translateX(0px); opacity: 0.9; }
+      50% { transform: translateY(50vh) translateX(18px); opacity: 0.7; }
+      100% { transform: translateY(105vh) translateX(-12px); opacity: 0.2; }
+    }
+
+    .glass-dark {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .app-bg {
+      background: linear-gradient(180deg, #edf5fc 0%, #f5f9fd 45%, #f8fafc 100%);
+    }
+    .dark .app-bg {
+      background: linear-gradient(180deg, #06111f 0%, #0b1220 50%, #020617 100%);
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 8px 24px -10px rgba(15, 59, 102, 0.12);
+    }
+    .dark .card {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(51, 65, 85, 0.75);
+      box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.55);
+    }
+    .badge {
+      display: inline-flex; align-items: center; padding: 0.2rem 0.6rem;
+      border-radius: 9999px; font-size: 0.68rem; font-weight: 700;
+      letter-spacing: 0.03em; text-transform: uppercase;
+    }
+    .badge-CRITICAL { background: #fee2e2; color: #b91c1c; }
+    .badge-MODERATE { background: #fef3c7; color: #b45309; }
+    .badge-SAFE     { background: #dcfce7; color: #15803d; }
+    .badge-OPEN     { background: #dbeafe; color: #1d4ed8; }
+    .badge-CLAIMED  { background: #dcfce7; color: #15803d; }
+    .badge-HUB      { background: #e0f2fe; color: #0369a1; }
+    .dark .badge-CRITICAL { background: #7f1d1d; color: #fecaca; }
+    .dark .badge-MODERATE { background: #78350f; color: #fde68a; }
+    .dark .badge-SAFE     { background: #14532d; color: #bbf7d0; }
+    .dark .badge-OPEN     { background: #1e3a8a; color: #bfdbfe; }
+    .dark .badge-CLAIMED  { background: #14532d; color: #bbf7d0; }
+    .dark .badge-HUB      { background: #0c4a6e; color: #bae6fd; }
+    .nav-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 6px 16px -6px rgba(2, 132, 199, 0.6);
+    }
+    #map { height: 500px; width: 100%; border-radius: 1rem; z-index: 1; }
+    .dark .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%); }
+  </style>
+</head>
+<body class="text-slate-800 dark:text-slate-100 antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed top-5 right-5 z-[999] hidden max-w-sm rounded-xl px-4 py-3 text-sm font-semibold shadow-2xl"></div>
+
+  <!-- ================= ATTRACTIVE INTRO / LANDING PAGE ================= -->
+  <div id="introScreen" class="min-h-screen text-white flex flex-col">
+    <!-- Snow Container -->
+    <div id="snowLayer" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
+
+    <!-- Top Nav -->
+    <nav class="relative z-10 max-w-7xl w-full mx-auto px-6 py-6 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="h-11 w-11 rounded-2xl bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600 flex items-center justify-center font-extrabold text-xl shadow-lg border border-white/30">
+          W
+        </div>
+        <div>
+          <span class="text-lg font-extrabold tracking-tight block leading-none">WarmLink AI</span>
+          <span class="text-[11px] text-sky-200/80">Winter Humanitarian Coordinator</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="glass-dark rounded-full px-3.5 py-1.5 text-xs font-semibold text-sky-100">
+          ❄️ AWS Winter Hacks • Bedrock Nova 2 Lite
+        </span>
+      </div>
+    </nav>
+
+    <!-- Split Hero Section -->
+    <main class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-6 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+
+      <!-- Left: Headline & Role Cards -->
+      <div class="lg:col-span-7 space-y-7">
+        <div>
+          <p class="inline-flex items-center gap-2 rounded-full glass-dark px-3.5 py-1.5 text-xs font-semibold text-sky-200 mb-5">
+            <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            Predictive Winter Relief & Smart Dispatch
+          </p>
+          <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.08] tracking-tight text-white">
+            Get winter blankets to the <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-200 to-amber-200">coldest shelters</span> first.
+          </h1>
+          <p class="text-base sm:text-lg text-sky-100/85 mt-5 max-w-xl leading-relaxed">
+            WarmLink AI connects shelter cold-risk predictions, live relief hub inventory, and volunteer routes—powered by <strong class="text-white">AWS Lambda, DynamoDB,</strong> and <strong class="text-white">Bedrock Nova 2 Lite</strong>—with zero duplicate pickups.
+          </p>
+        </div>
+
+        <!-- Role Selection Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
+          <button onclick="enterApp('overview')"
+            class="glass-dark hover:bg-white/15 hover:border-sky-300/60 transition rounded-2xl p-5 text-left group cursor-pointer shadow-xl">
+            <div class="flex items-center justify-between mb-3">
+              <span class="h-11 w-11 rounded-xl bg-sky-500/30 border border-sky-300/40 flex items-center justify-center text-xl">🧭</span>
+              <span class="text-sky-300 text-xs font-bold group-hover:translate-x-1 transition">Enter App →</span>
+            </div>
+            <h2 class="text-lg font-bold text-white">Coordinator Dashboard</h2>
+            <p class="text-xs text-sky-100/80 mt-1 leading-relaxed">
+              Monitor critical shelters, explore the live map, and trigger AI dispatch plans.
+            </p>
+          </button>
+
+          <button onclick="enterApp('tasks')"
+            class="glass-dark hover:bg-white/15 hover:border-emerald-300/60 transition rounded-2xl p-5 text-left group cursor-pointer shadow-xl">
+            <div class="flex items-center justify-between mb-3">
+              <span class="h-11 w-11 rounded-xl bg-emerald-500/30 border border-emerald-300/40 flex items-center justify-center text-xl">🚚</span>
+              <span class="text-emerald-300 text-xs font-bold group-hover:translate-x-1 transition">Enter App →</span>
+            </div>
+            <h2 class="text-lg font-bold text-white">Volunteer Task Board</h2>
+            <p class="text-xs text-sky-100/80 mt-1 leading-relaxed">
+              Claim open blanket deliveries with instant <strong class="text-white">409 Conflict</strong> lock protection.
+            </p>
+          </button>
+        </div>
+
+        <!-- Key Stats -->
+        <div class="grid grid-cols-3 gap-4 max-w-lg pt-6 border-t border-white/15">
+          <div>
+            <p class="text-2xl font-extrabold text-white">500+</p>
+            <p class="text-xs text-sky-200/80">Blankets Coordinated</p>
+          </div>
+          <div>
+            <p class="text-2xl font-extrabold text-sky-300">Nova 2 Lite</p>
+            <p class="text-xs text-sky-200/80">AI Dispatch Brain</p>
+          </div>
+          <div>
+            <p class="text-2xl font-extrabold text-emerald-300">409 Lock</p>
+            <p class="text-xs text-sky-200/80">Zero Duplicate Trips</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Visual Winter Relief Collage -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="relative rounded-3xl overflow-hidden shadow-2xl border border-white/20">
+          <img
+            src="https://images.unsplash.com/photo-1517299321609-52687d1bc55a?auto=format&fit=crop&w=1000&q=80"
+            alt="Snowy winter evening"
+            class="w-full h-64 sm:h-72 object-cover"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent"></div>
+          <div class="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3">
+            <div>
+              <span class="inline-block rounded-full bg-red-600/95 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white mb-1.5">
+                Live Cold Alert
+              </span>
+              <p class="text-lg font-extrabold text-white leading-tight">Railway Station Shelter S1</p>
+              <p class="text-xs text-sky-100/90">5.2°C tonight • 20 blankets prioritized by AI</p>
+            </div>
+            <div class="glass-dark rounded-xl px-3 py-2 text-center shrink-0">
+              <p class="text-lg font-extrabold text-sky-300 leading-none">5.2°</p>
+              <p class="text-[10px] text-sky-100/80 mt-0.5">CRITICAL</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div class="relative rounded-2xl overflow-hidden border border-white/20 shadow-xl">
+            <img
+              src="https://images.unsplash.com/photo-1593113598332-cd288d649433?auto=format&fit=crop&w=600&q=80"
+              alt="Volunteers organizing donations"
+              class="w-full h-32 object-cover"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 to-transparent"></div>
+            <div class="absolute bottom-2.5 left-3 right-3">
+              <p class="text-xs font-bold text-white">Coordinated Hubs</p>
+              <p class="text-[10px] text-sky-200/85">Real-time blanket stock</p>
+            </div>
+          </div>
+
+          <div class="relative rounded-2xl overflow-hidden border border-white/20 shadow-xl">
+            <img
+              src="https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=600&q=80"
+              alt="Community winter relief"
+              class="w-full h-32 object-cover"
+            />
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 to-transparent"></div>
+            <div class="absolute bottom-2.5 left-3 right-3">
+              <p class="text-xs font-bold text-white">Warmth First</p>
+              <p class="text-[10px] text-emerald-200/90">Smart volunteer routing</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ================= MAIN APP SHELL ================= -->
+  <div id="appScreen" class="hidden app-bg min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-5 shrink-0">
+      <button onclick="showIntro()" class="flex items-center gap-3 mb-8 text-left group">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center font-extrabold text-xl shadow-md">
+          W
+        </div>
+        <div>
+          <p class="font-extrabold text-slate-900 dark:text-white leading-tight">WarmLink AI</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">← Back to Intro</p>
+        </div>
+      </button>
+
+      <nav class="space-y-1.5 flex-1">
+        <button data-tab="overview" onclick="switchTab('overview')" class="nav-btn active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <span>📊</span> Overview
+        </button>
+        <button data-tab="map" onclick="switchTab('map')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <span>🗺️</span> Live Map
+        </button>
+        <button data-tab="locations" onclick="switchTab('locations')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <span>🏠</span> Shelters & Hubs
+        </button>
+        <button data-tab="tasks" onclick="switchTab('tasks')" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <span>🚚</span> Volunteer Tasks
+        </button>
+      </nav>
+
+      <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 px-2">
+          <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
+          <span id="statusText">Connecting...</span>
+        </div>
+        <button id="themeToggle" onclick="toggleTheme()" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          🌙 Dark Mode
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Top Header -->
+    <header class="lg:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-3 flex items-center justify-between sticky top-0 z-40">
+      <button onclick="showIntro()" class="flex items-center gap-2.5">
+        <div class="h-8 w-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 text-white flex items-center justify-center font-extrabold">W</div>
+        <span class="font-extrabold text-sm">WarmLink AI</span>
+      </button>
+      <div class="flex items-center gap-2">
+        <button onclick="loadDashboard()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold">↻</button>
+        <button onclick="toggleTheme()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold">🌓</button>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-6xl w-full mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 id="pageTitle" class="text-2xl font-extrabold text-slate-900 dark:text-white">Coordinator Overview</h1>
+          <p id="pageSubtitle" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Live cold-risk summary and AI-powered blanket dispatch.</p>
+        </div>
+        <button onclick="loadDashboard()" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 shadow-sm transition">
+          ↻ Refresh Data
+        </button>
+      </div>
+
+      <div id="modeBanner" class="hidden mb-5 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/50 dark:border-amber-800 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+        <span id="modeBannerText">Running in Demo Preview Mode because local file fetch was blocked.</span>
+        <button onclick="loadDashboard()" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold">Retry Live AWS</button>
+      </div>
+
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card rounded-2xl p-4">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Shelters Monitored</p>
+            <p id="kpiShelters" class="text-2xl font-extrabold mt-1">—</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Active night shelters</p>
+          </div>
+          <div class="card rounded-2xl p-4">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Critical Risk</p>
+            <p id="kpiCritical" class="text-2xl font-extrabold text-red-600 dark:text-red-400 mt-1">—</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Temp below 7°C</p>
+          </div>
+          <div class="card rounded-2xl p-4">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Supply Hubs</p>
+            <p id="kpiHubs" class="text-2xl font-extrabold text-sky-600 dark:text-sky-400 mt-1">—</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Ready for pickup</p>
+          </div>
+          <div class="card rounded-2xl p-4">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Open Tasks</p>
+            <p id="kpiOpenTasks" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">—</p>
+            <p id="kpiTasksSub" class="text-[11px] text-slate-400 mt-0.5">Claimed vs Open</p>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-gradient-to-br from-sky-600 via-blue-700 to-indigo-800 text-white p-6 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wider text-sky-200">AWS Bedrock • Nova 2 Lite</p>
+              <h2 class="text-xl font-extrabold mt-0.5">AI Dispatch Recommendation</h2>
+            </div>
+            <button id="dispatchBtn" onclick="generateDispatch()"
+              class="px-4 py-2.5 rounded-xl bg-white text-sky-800 hover:bg-sky-50 disabled:opacity-60 text-xs font-bold shadow-md transition">
+              ✨ Generate AI Dispatch Plan
+            </button>
+          </div>
+          <p id="aiSummary" class="rounded-xl bg-white/15 backdrop-blur border border-white/20 p-4 text-sm leading-relaxed text-sky-50">
+            "PRIORITY: Dispatch 20 blankets to Railway Station Shelter S1 immediately (5.2°C, out of stock). Route Hub 1 jackets to Kashmiri Gate Shelter S2."
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <button onclick="switchTab('map')" class="card rounded-2xl p-5 text-left hover:border-sky-400 transition group">
+            <span class="text-2xl">🗺️</span>
+            <h3 class="font-bold mt-2 group-hover:text-sky-600 dark:group-hover:text-sky-400">Open Live Map →</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Visualize shelters and hubs with color-coded cold risk pins.</p>
+          </button>
+          <button onclick="switchTab('locations')" class="card rounded-2xl p-5 text-left hover:border-sky-400 transition group">
+            <span class="text-2xl">🏠</span>
+            <h3 class="font-bold mt-2 group-hover:text-sky-600 dark:group-hover:text-sky-400">Shelters & Hubs →</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Filter locations by Critical, Moderate, Safe, or Hub stock.</p>
+          </button>
+          <button onclick="switchTab('tasks')" class="card rounded-2xl p-5 text-left hover:border-sky-400 transition group">
+            <span class="text-2xl">🚚</span>
+            <h3 class="font-bold mt-2 group-hover:text-sky-600 dark:group-hover:text-sky-400">Volunteer Tasks →</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Claim deliveries with live 409 duplicate-claim protection.</p>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: LIVE MAP -->
+      <section id="tab-map" class="tab-panel hidden space-y-4">
+        <div class="card rounded-2xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <p class="text-sm font-bold">Interactive Shelter & Hub Map</p>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-300">
+              <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-red-500"></span> Critical</span>
+              <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span> Moderate</span>
+              <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span> Safe</span>
+              <span class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded-full bg-sky-500"></span> Hub</span>
+            </div>
+          </div>
+          <div id="map"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SHELTERS & HUBS -->
+      <section id="tab-locations" class="tab-panel hidden space-y-5">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="setLocFilter('ALL')" class="loc-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-sky-600 text-white">All</button>
+          <button onclick="setLocFilter('CRITICAL')" class="loc-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">Critical</button>
+          <button onclick="setLocFilter('MODERATE')" class="loc-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">Moderate</button>
+          <button onclick="setLocFilter('SAFE')" class="loc-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">Safe</button>
+          <button onclick="setLocFilter('HUB')" class="loc-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">Supply Hubs</button>
+        </div>
+        <div id="locationsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- TAB 4: VOLUNTEER TASKS -->
+      <section id="tab-tasks" class="tab-panel hidden space-y-5">
+        <div class="card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="setTaskFilter('ALL')" class="task-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-sky-600 text-white">All Tasks</button>
+            <button onclick="setTaskFilter('OPEN')" class="task-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800">Open</button>
+            <button onclick="setTaskFilter('CLAIMED')" class="task-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800">Claimed</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="volunteerSelect" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Acting as:</label>
+            <select id="volunteerSelect" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-bold">
+              <option value="Volunteer 1">Volunteer 1</option>
+              <option value="Volunteer 2">Volunteer 2</option>
+              <option value="Volunteer 3">Volunteer 3</option>
+            </select>
+          </div>
+        </div>
+        <div id="tasksList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 grid grid-cols-4 px-2 py-2 z-40">
+      <button data-tab="overview" onclick="switchTab('overview')" class="nav-btn active flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold">
+        <span>📊</span> Overview
+      </button>
+      <button data-tab="map" onclick="switchTab('map')" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold text-slate-500">
+        <span>🗺️</span> Map
+      </button>
+      <button data-tab="locations" onclick="switchTab('locations')" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold text-slate-500">
+        <span>🏠</span> Places
+      </button>
+      <button data-tab="tasks" onclick="switchTab('tasks')" class="nav-btn flex flex-col items-center gap-0.5 py-1.5 rounded-xl text-[11px] font-semibold text-slate-500">
+        <span>🚚</span> Tasks
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    const API_BASE = "https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws";
+    let map, markersLayer, isDemoMode = false, locFilter = 'ALL', taskFilter = 'ALL';
+
+    const DEMO_DATA = {
+      shelters: [
+        { id: "S1", name: "Railway Station Shelter S1", risk: "CRITICAL", temp: 5.2, blanketsNeeded: 45, lat: 28.6429, lng: 77.2191 },
+        { id: "S2", name: "Kashmiri Gate Shelter S2", risk: "CRITICAL", temp: 6.0, blanketsNeeded: 30, lat: 28.6675, lng: 77.2282 },
+        { id: "S3", name: "Nizamuddin Shelter S3", risk: "MODERATE", temp: 8.5, blanketsNeeded: 12, lat: 28.5913, lng: 77.2507 },
+        { id: "S4", name: "ISBT Shelter S4", risk: "SAFE", temp: 11.2, blanketsNeeded: 0, lat: 28.6692, lng: 77.2320 }
+      ],
+      hubs: [
+        { id: "H1", name: "Central Relief Hub H1", blankets: 320, jackets: 80, meals: 120, lat: 28.6304, lng: 77.2177 },
+        { id: "H2", name: "North Relief Hub H2", blankets: 180, jackets: 40, meals: 60, lat: 28.6863, lng: 77.2218 },
+        { id: "H3", name: "East Relief Hub H3", blankets: 150, jackets: 25, meals: 50, lat: 28.6139, lng: 77.2800 }
+      ],
+      tasks: [
+        { taskId: "T101", status: "OPEN", temp: 5.2, instruction: "Deliver 20 Blankets from Hub 1 to Railway Station Shelter S1" },
+        { taskId: "T102", status: "OPEN", temp: 6.0, instruction: "Deliver 15 Jackets from Hub 1 to Kashmiri Gate Shelter S2" },
+        { taskId: "T103", status: "CLAIMED", temp: 8.5, claimedBy: "Volunteer 1", instruction: "Deliver 12 Blankets from Hub 2 to Nizamuddin Shelter S3" }
+      ]
+    };
+
+    let currentData = { hubs: [], shelters: [], tasks: [] };
+
+    const TAB_META = {
+      overview:  ["Coordinator Overview", "Live cold-risk summary and AI-powered blanket dispatch."],
+      map:       ["Live Relief Map", "Real-time positions of shelters and supply hubs."],
+      locations: ["Shelters & Supply Hubs", "Filter locations by risk level or inventory."],
+      tasks:     ["Volunteer Task Board", "Claim open deliveries with 409 Conflict protection."]
+    };
+
+    // Create gentle falling snow on intro page
+    function createSnow() {
+      const layer = document.getElementById('snowLayer');
+      if (!layer) return;
+      for (let i = 0; i < 28; i++) {
+        const flake = document.createElement('span');
+        flake.className = 'snowflake';
+        flake.textContent = i % 3 === 0 ? '❄' : '•';
+        flake.style.left = Math.random() * 100 + '%';
+        flake.style.fontSize = (Math.random() * 10 + 8) + 'px';
+        flake.style.animationDuration = (Math.random() * 8 + 7) + 's';
+        flake.style.animationDelay = (Math.random() * 6) + 's';
+        layer.appendChild(flake);
+      }
+    }
+
+    function enterApp(startTab = 'overview') {
+      document.getElementById('introScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      switchTab(startTab);
+      loadDashboard();
+    }
+
+    function showIntro() {
+      document.getElementById('appScreen').classList.add('hidden');
+      document.getElementById('introScreen').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+      const [title, sub] = TAB_META[tab];
+      document.getElementById('pageTitle').textContent = title;
+      document.getElementById('pageSubtitle').textContent = sub;
+      if (tab === 'map') {
+        initMap();
+        renderMap();
+        setTimeout(() => map.invalidateSize(), 120);
+      }
+    }
+
+    function initTheme() {
+      if (localStorage.getItem('warmlink_theme') === 'dark') document.documentElement.classList.add('dark');
+      updateThemeBtn();
+    }
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+      localStorage.setItem('warmlink_theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+      updateThemeBtn();
+    }
+    function updateThemeBtn() {
+      const btn = document.getElementById('themeToggle');
+      if (btn) btn.textContent = document.documentElement.classList.contains('dark') ? '☀️ Light Mode' : '🌙 Dark Mode';
+    }
+
+    function showToast(msg, type = 'info') {
+      const t = document.getElementById('toast');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        error: 'bg-red-600 text-white',
+        info: 'bg-sky-700 text-white'
+      };
+      t.className = `fixed top-5 right-5 z-[999] max-w-sm rounded-xl px-4 py-3 text-sm font-semibold shadow-2xl ${colors[type]}`;
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 4000);
+    }
+
+    function initMap() {
+      if (map) return;
+      map = L.map('map').setView([28.635, 77.225], 11);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function getStatus(item) {
+      return String(item.status || item.risk || item.riskLevel || 'SAFE').toUpperCase();
+    }
+
+    async function loadDashboard() {
+      const statusText = document.getElementById('statusText');
+      const banner = document.getElementById('modeBanner');
+      statusText.textContent = 'Syncing...';
+      banner.classList.add('hidden');
+      try {
+        const res = await fetch(`${API_BASE}/dashboard`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        isDemoMode = false;
+        currentData = {
+          hubs: data.hubs || data.Hubs || [],
+          shelters: data.shelters || data.Shelters || [],
+          tasks: data.tasks || data.Tasks || []
+        };
+        statusText.textContent = 'AWS Lambda Connected';
+      } catch (err) {
+        isDemoMode = true;
+        currentData = JSON.parse(JSON.stringify(DEMO_DATA));
+        statusText.textContent = 'Demo Preview Mode';
+        banner.classList.remove('hidden');
+        document.getElementById('modeBannerText').textContent =
+          `Could not reach AWS Lambda (${err.message}). Showing interactive Demo Preview—use Live Server or Netlify for live data.`;
+      }
+      renderAll();
+    }
+
+    async function generateDispatch() {
+      const btn = document.getElementById('dispatchBtn');
+      btn.disabled = true; btn.textContent = 'Generating...';
+      if (isDemoMode) {
+        setTimeout(() => {
+          document.getElementById('aiSummary').textContent =
+            `"PRIORITY: Dispatch 20 blankets to Railway Station Shelter S1 (5.2°C, out of stock). Route Volunteer 2 to deliver 15 jackets to Kashmiri Gate Shelter S2 from Hub 1."`;
+          showToast('✨ AI Dispatch Plan generated (Demo Preview)!', 'success');
+          btn.disabled = false; btn.textContent = '✨ Generate AI Dispatch Plan';
+        }, 650);
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/dispatch`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({})
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        showToast('✨ AI Dispatch Plan generated by AWS Bedrock!', 'success');
+        await loadDashboard();
+      } catch (err) {
+        showToast(`Dispatch failed: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false; btn.textContent = '✨ Generate AI Dispatch Plan';
+      }
+    }
+
+    async function claimTask(taskId) {
+      const volunteer = document.getElementById('volunteerSelect').value;
+      if (isDemoMode) {
+        const task = currentData.tasks.find(t => (t.taskId || t.id) === taskId);
+        if (task && task.status === 'CLAIMED') {
+          showToast('⚠️ 409 Conflict: Task already claimed!', 'warning');
+          return;
+        }
+        task.status = 'CLAIMED'; task.claimedBy = volunteer;
+        showToast(`✅ Task ${taskId} claimed by ${volunteer}!`, 'success');
+        renderAll();
+        return;
+      }
+      try {
+        const res = await fetch(`${API_BASE}/claim`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ taskId, id: taskId, volunteer, volunteerId: volunteer })
+        });
+        if (res.status === 409) {
+          showToast('⚠️ 409 Conflict: Already claimed by another volunteer! Refreshing...', 'warning');
+          await loadDashboard();
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        showToast(`✅ Task ${taskId} claimed by ${volunteer}!`, 'success');
+        await loadDashboard();
+      } catch (err) {
+        showToast(`Claim failed: ${err.message}`, 'error');
+      }
+    }
+
+    function setLocFilter(f) {
+      locFilter = f;
+      document.querySelectorAll('.loc-filter').forEach(b => {
+        const active = b.textContent.toUpperCase().includes(f === 'ALL' ? 'ALL' : f);
+        b.className = active
+          ? 'loc-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-sky-600 text-white'
+          : 'loc-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700';
+      });
+      renderLocations();
+    }
+
+    function setTaskFilter(f) {
+      taskFilter = f;
+      document.querySelectorAll('.task-filter').forEach(b => {
+        const active = b.textContent.toUpperCase().includes(f === 'ALL' ? 'ALL' : f);
+        b.className = active
+          ? 'task-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-sky-600 text-white'
+          : 'task-filter px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800';
+      });
+      renderTasks();
+    }
+
+    function renderLocations() {
+      const shelters = currentData.shelters.map(s => ({ ...s, _type: 'SHELTER', _st: getStatus(s) }));
+      const hubs = currentData.hubs.map(h => ({ ...h, _type: 'HUB', _st: 'HUB' }));
+      const combined = [...shelters, ...hubs].filter(item => locFilter === 'ALL' ? true : item._st === locFilter);
+      document.getElementById('locationsGrid').innerHTML = combined.length ? combined.map(item => {
+        if (item._type === 'HUB') {
+          return `
+            <div class="card rounded-2xl p-4">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="badge badge-HUB">Supply Hub</span>
+                <span class="text-xs font-mono text-slate-400">${item.id || ''}</span>
+              </div>
+              <h3 class="font-bold text-slate-900 dark:text-white">${item.name || item.id}</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+                ${item.blankets ?? 0} Blankets • ${item.jackets ?? 0} Jackets • ${item.meals ?? 0} Meals
+              </p>
+            </div>`;
+        }
+        return `
+          <div class="card rounded-2xl p-4">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="badge badge-${item._st}">${item._st}</span>
+              <span class="text-xs font-bold text-sky-600 dark:text-sky-400">${item.temp ?? '—'}°C</span>
+            </div>
+            <h3 class="font-bold text-slate-900 dark:text-white">${item.name || item.id}</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+              Blankets needed: <strong>${item.blanketsNeeded ?? item.need ?? 0}</strong>
+            </p>
+          </div>`;
+      }).join('') : '<p class="text-sm text-slate-400">No locations match this filter.</p>';
+    }
+
+    function renderTasks() {
+      const filtered = currentData.tasks.filter(t => {
+        const st = String(t.status || 'OPEN').toUpperCase();
+        return taskFilter === 'ALL' ? true : st === taskFilter;
+      });
+      document.getElementById('tasksList').innerHTML = filtered.length ? filtered.map(t => {
+        const id = t.taskId || t.id || 'T100';
+        const st = String(t.status || 'OPEN').toUpperCase();
+        const claimed = st === 'CLAIMED';
+        return `
+          <div class="card rounded-2xl p-4 flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-mono text-slate-400">#${id}</span>
+                <span class="badge badge-${st}">${st}</span>
+              </div>
+              <p class="text-sm font-bold text-slate-900 dark:text-white">${t.instruction || t.message || 'Deliver relief supplies'}</p>
+              ${t.temp ? `<p class="text-xs text-sky-600 dark:text-sky-400 font-semibold mt-1">Shelter temp: ${t.temp}°C</p>` : ''}
+              ${claimed ? `<p class="text-xs text-emerald-600 dark:text-emerald-400 mt-1">Claimed by ${t.claimedBy || 'Volunteer'}</p>` : ''}
+            </div>
+            <button onclick="claimTask('${id}')" ${claimed ? 'disabled' : ''}
+              class="w-full py-2.5 rounded-xl text-xs font-bold transition ${claimed ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-sky-600 hover:bg-sky-700 text-white shadow-sm'}">
+              ${claimed ? '✓ Already Claimed' : 'Claim Task'}
+            </button>
+          </div>`;
+      }).join('') : '<p class="text-sm text-slate-400">No tasks match this filter.</p>';
+    }
+
+    function renderMap() {
+      if (!map || !markersLayer) return;
+      markersLayer.clearLayers();
+      const bounds = [];
+      currentData.shelters.forEach(s => {
+        const lat = parseFloat(s.lat ?? s.latitude), lng = parseFloat(s.lng ?? s.lon ?? s.longitude);
+        if (isNaN(lat) || isNaN(lng)) return;
+        const st = getStatus(s);
+        const color = st === 'CRITICAL' ? '#ef4444' : st === 'MODERATE' ? '#f59e0b' : '#10b981';
+        L.circleMarker([lat, lng], { radius: 10, color: '#fff', weight: 2, fillColor: color, fillOpacity: 0.95 })
+          .bindPopup(`<strong>${s.name || s.id}</strong><br>${st} • ${s.temp ?? '—'}°C`).addTo(markersLayer);
+        bounds.push([lat, lng]);
+      });
+      currentData.hubs.forEach(h => {
+        const lat = parseFloat(h.lat ?? h.latitude), lng = parseFloat(h.lng ?? h.lon ?? h.longitude);
+        if (isNaN(lat) || isNaN(lng)) return;
+        L.circleMarker([lat, lng], { radius: 10, color: '#fff', weight: 2, fillColor: '#0ea5e9', fillOpacity: 0.95 })
+          .bindPopup(`<strong>${h.name || h.id}</strong><br>Supply Hub`).addTo(markersLayer);
+        bounds.push([lat, lng]);
+      });
+      if (bounds.length) map.fitBounds(bounds, { padding: [36, 36] });
+    }
+
+    function renderAll() {
+      const { shelters, hubs, tasks } = currentData;
+      const crit = shelters.filter(s => getStatus(s) === 'CRITICAL').length;
+      const open = tasks.filter(t => String(t.status || 'OPEN').toUpperCase() === 'OPEN').length;
+      document.getElementById('kpiShelters').textContent = shelters.length;
+      document.getElementById('kpiCritical').textContent = crit;
+      document.getElementById('kpiHubs').textContent = hubs.length;
+      document.getElementById('kpiOpenTasks').textContent = open;
+      document.getElementById('kpiTasksSub').textContent = `${tasks.length - open} Claimed • ${open} Open`;
+      renderLocations();
+      renderTasks();
+      renderMap();
+    }
+
+    createSnow();
+    initTheme();
+  </script>
+</body>
+</html>
