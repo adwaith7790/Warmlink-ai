@@ -50,3 +50,27 @@ curl -X POST [https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2
 curl -X POST [https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws/claim](https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws/claim) \
   -H "Content-Type: application/json" \
   -d '{"taskId":"T-XXXXXX","volunteer":"Sreya"}'
+
+
+---
+
+### Commit 3: Docs, Demo, Team & AI Tools
+*Open edit one last time, scroll to the bottom, press Enter twice, paste this, and commit with message:* **`Add docs links, team roles, and AI tools section`**
+
+```markdown
+## Docs
+- [QA & Test Checklist](docs/test-checklist.md)
+- [Demo Script](docs/demo-script.md)
+
+## Demo Video
+*Pending — YouTube link (Public or Unlisted, under 3 minutes) will be added before December 20, 2026.*
+
+## Team
+- **Sreya** — Cloud Infrastructure & Core Backend (`AWS Lambda`, `DynamoDB`, Function URL)
+- **Gayatri** — AI Prompt Engineering, Seed Data & Fallback Logic (`Bedrock Nova 2 Lite`)
+- **Adwaith** — Frontend & Live Dashboard UI
+- **Parthiv** — Repo Setup, QA Testing, Docs & Pitch Demo
+
+## AI Tools Used
+- **Amazon Bedrock (`global.amazon.nova-2-lite-v1:0`)** inside the application for dispatch plan generation.
+- **Google Gemini** for architecture planning, documentation drafting, and debugging assistance.
