@@ -17,3 +17,36 @@ WarmLink AI unites live shelter data, dispatch planning, and atomic volunteer cl
 
 **Flow:** Frontend Web UI (`frontend/index.html`) → AWS Lambda Function URL (`ap-southeast-2`, CORS enabled) → Amazon DynamoDB (`WarmLink_Hubs`, `WarmLink_Shelters`, `WarmLink_Tasks`) + Amazon Bedrock (`global.amazon.nova-2-lite-v1:0`).
 
+## AWS Services Used
+- **AWS Lambda (`WarmLink_API`, Python)** — Serverless API (`GET /dashboard`, `POST /dispatch`, `POST /claim`) exposed via a public Function URL.
+- **Amazon DynamoDB (`ap-southeast-2`)** — `WarmLink_Hubs` (`H1`, `H2`), `WarmLink_Shelters` (`S1`–`S4`), and `WarmLink_Tasks` with conditional write locks.
+- **Amazon Bedrock (`global.amazon.nova-2-lite-v1:0`)** — Generates structured, duplicate-free dispatch plans (with automatic deterministic fallback).
+
+## Known Limitation
+On the current AWS account, Amazon Bedrock returns `ValidationException: Operation not allowed` for `global.amazon.nova-2-lite-v1:0` in `ap-southeast-2`. To keep the application reliable, `POST /dispatch` automatically switches to the deterministic priority planner (`"source": "fallback"`) so dispatch tasks are still generated and persisted to DynamoDB without crashing.
+
+## How to Run / Live Links
+- **Backend Function URL:** `https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws`
+  - `GET /dashboard` — Returns live hubs, shelters, and tasks JSON.
+  - `POST /dispatch` — Generates a prioritized dispatch plan and saves `OPEN` tasks to DynamoDB.
+  - `POST /claim` — Atomically claims an `OPEN` task (`{ "taskId": "T-XXXXXX", "volunteer": "Name" }`). Returns `200 OK` on the first claim and `409 Conflict` if already claimed.
+- **Hosted Frontend URL:** *Pending deployment*
+- **Repository Layout:**
+  - `backend/lambda_function.py` — Deployed `WarmLink_API` Lambda handler and fallback planner
+  - `data/` — Seed data for hubs, shelters, and tasks
+  - `frontend/index.html` — Live dashboard web UI
+  - `docs/` — Architecture diagram, QA checklist, and demo script
+  - `.gitignore` — Excludes local caches and credential files
+
+### Quick Verification (`curl`)
+```bash
+# 1. Fetch dashboard state
+curl [https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws/dashboard](https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws/dashboard)
+
+# 2. Generate prioritized dispatch tasks
+curl -X POST [https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws/dispatch](https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws/dispatch)
+
+# 3. Claim a task (run twice to verify 409 Conflict lock)
+curl -X POST [https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws/claim](https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2.on.aws/claim) \
+  -H "Content-Type: application/json" \
+  -d '{"taskId":"T-XXXXXX","volunteer":"Sreya"}'
