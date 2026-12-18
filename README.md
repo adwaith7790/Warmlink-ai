@@ -57,10 +57,7 @@ curl -X POST [https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2
 ### Commit 3: Docs, Demo, Team & AI Tools
 *Open edit one last time, scroll to the bottom, press Enter twice, paste this, and commit with message:* **`Add docs links, team roles, and AI tools section`**
 
-```markdown
-## Docs
-- [QA & Test Checklist](docs/test-checklist.md)
-- [Demo Script](docs/demo-script.md)
+
 
 ## Demo Video
 *Pending — YouTube link (Public or Unlisted, under 3 minutes) will be added before December 20, 2026.*
