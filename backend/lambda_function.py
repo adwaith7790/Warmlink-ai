@@ -2,6 +2,7 @@ import json
 import uuid
 from decimal import Decimal
 import boto3
+from botocore.exceptions import ClientError
 
 REGION = "ap-southeast-2"
 dynamodb = boto3.resource("dynamodb", region_name=REGION)
@@ -119,5 +120,29 @@ Return ONLY a valid JSON array (no markdown fences, no extra text). Each object 
         if bedrock_error:
             result["bedrockError"] = bedrock_error
         return response(200, result)
+
+    # 3. POST /claim
+    if path.endswith("/claim"):
+        body = json.loads(event.get("body") or "{}")
+        task_id = body.get("taskId")
+        volunteer = body.get("volunteer", "Volunteer")
+
+        try:
+            tasks_table.update_item(
+                Key={"taskId": task_id},
+                UpdateExpression="SET #s = :claimed, claimedBy = :v",
+                ConditionExpression="attribute_not_exists(claimedBy) AND #s = :open",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={
+                    ":claimed": "CLAIMED",
+                    ":open": "OPEN",
+                    ":v": volunteer,
+                },
+            )
+            return response(200, {"ok": True, "taskId": task_id, "claimedBy": volunteer})
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return response(409, {"error": "Task already claimed by another volunteer."})
+            raise
 
     return response(404, {"error": f"Unknown route: {method} {path}"})
