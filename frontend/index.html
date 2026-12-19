@@ -725,6 +725,15 @@
       const s = currentData.shelters.find(x => (x.shelterId || x.id) === t.shelterId);
       return s ? (s.tempC ?? s.temp ?? null) : null;
     }
+    function taskRouteLink(t) {
+  const hub = currentData.hubs.find(x => (x.hubId || x.id) === t.hubId);
+  const shelter = currentData.shelters.find(x => (x.shelterId || x.id) === t.shelterId);
+  const hLng = hub?.lng ?? hub?.lon;
+  const sLng = shelter?.lng ?? shelter?.lon;
+  if (hub?.lat == null || hLng == null || shelter?.lat == null || sLng == null) return '';
+  const url = `https://www.google.com/maps/dir/?api=1&origin=${hub.lat},${hLng}&destination=${shelter.lat},${sLng}`;
+  return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;padding:6px 12px;border-radius:8px;background:#eef2ff;color:#1d4ed8;font-weight:600;font-size:13px;text-decoration:none;">Navigate Route ↗</a>`;
+}
 
     function renderTasks() {
       const filtered = currentData.tasks.filter(t => {
