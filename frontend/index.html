@@ -726,13 +726,13 @@
       return s ? (s.tempC ?? s.temp ?? null) : null;
     }
     function taskRouteLink(t) {
-  const hub = currentData.hubs.find(x => (x.hubId || x.id) === t.hubId);
-  const shelter = currentData.shelters.find(x => (x.shelterId || x.id) === t.shelterId);
-  const hLng = hub?.lng ?? hub?.lon;
-  const sLng = shelter?.lng ?? shelter?.lon;
-  if (hub?.lat == null || hLng == null || shelter?.lat == null || sLng == null) return '';
-  const url = `https://www.google.com/maps/dir/?api=1&origin=${hub.lat},${hLng}&destination=${shelter.lat},${sLng}`;
-  return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;padding:6px 12px;border-radius:8px;background:#eef2ff;color:#1d4ed8;font-weight:600;font-size:13px;text-decoration:none;">Navigate Route ↗</a>`;
+      const hub = currentData.hubs.find(x => (x.hubId || x.id) === t.hubId);
+      const shelter = currentData.shelters.find(x => (x.shelterId || x.id) === t.shelterId);
+      const hLng = hub?.lng ?? hub?.lon;
+      const sLng = shelter?.lng ?? shelter?.lon;
+      if (hub?.lat == null || hLng == null || shelter?.lat == null || sLng == null) return '';
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${hub.lat},${hLng}&destination=${shelter.lat},${sLng}`;
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;padding:6px 12px;border-radius:8px;background:#eef2ff;color:#1d4ed8;font-weight:600;font-size:13px;text-decoration:none;">Navigate Route ↗</a>`;
 }
 
     function renderTasks() {
@@ -755,6 +755,7 @@
               ${t.reason ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${t.reason}</p>` : ''}
               ${taskTemp(t) != null ? `<p class="text-xs text-sky-600 dark:text-sky-400 font-semibold mt-1">Shelter temp: ${taskTemp(t)}°C</p>` : ''}
               ${claimed ? `<p class="text-xs text-emerald-600 dark:text-emerald-400 mt-1">Claimed by ${t.claimedBy || 'Volunteer'}</p>` : ''}
+              ${taskRouteLink(t)}
             </div>
             <button onclick="claimTask('${id}')" ${claimed ? 'disabled' : ''}
               class="w-full py-2.5 rounded-xl text-xs font-bold transition ${claimed ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-sky-600 hover:bg-sky-700 text-white shadow-sm'}">
