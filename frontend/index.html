@@ -133,7 +133,7 @@
             Predictive Winter Relief & Smart Dispatch
           </p>
           <h1 class="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.08] tracking-tight text-white">
-            Get winter blankets to the <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-200 to-amber-200">coldest shelters</span> first.
+            No cold night left <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyan-200 to-amber-200">unanswered</span>.
           </h1>
           <p class="text-base sm:text-lg text-sky-100/85 mt-5 max-w-xl leading-relaxed">
             WarmLink AI connects shelter cold-risk predictions, live relief hub inventory, and volunteer routes—powered by <strong class="text-white">AWS Lambda, DynamoDB,</strong> and <strong class="text-white">Bedrock Nova 2 Lite</strong>—with zero duplicate pickups.
@@ -170,8 +170,8 @@
         <!-- Key Stats -->
         <div class="grid grid-cols-3 gap-4 max-w-lg pt-6 border-t border-white/15">
           <div>
-            <p class="text-2xl font-extrabold text-white">500+</p>
-            <p class="text-xs text-sky-200/80">Blankets Coordinated</p>
+            <p class="text-2xl font-extrabold text-white">70</p>
+            <p class="text-xs text-sky-200/80">Blankets Needed Tonight</p>
           </div>
           <div>
             <p class="text-2xl font-extrabold text-sky-300">Nova 2 Lite</p>
@@ -198,11 +198,11 @@
               <span class="inline-block rounded-full bg-red-600/95 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white mb-1.5">
                 Live Cold Alert
               </span>
-              <p class="text-lg font-extrabold text-white leading-tight">Railway Station Shelter S1</p>
-              <p class="text-xs text-sky-100/90">5.2°C tonight • 20 blankets prioritized by AI</p>
+              <p class="text-lg font-extrabold text-white leading-tight">Railway Station Night Shelter</p>
+              <p class="text-xs text-sky-100/90">9°C tonight • 35 blankets and 50 food packs needed</p>
             </div>
             <div class="glass-dark rounded-xl px-3 py-2 text-center shrink-0">
-              <p class="text-lg font-extrabold text-sky-300 leading-none">5.2°</p>
+              <p class="text-lg font-extrabold text-sky-300 leading-none">9°</p>
               <p class="text-[10px] text-sky-100/80 mt-0.5">CRITICAL</p>
             </div>
           </div>
@@ -321,7 +321,7 @@
           <div class="card rounded-2xl p-4">
             <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Critical Risk</p>
             <p id="kpiCritical" class="text-2xl font-extrabold text-red-600 dark:text-red-400 mt-1">—</p>
-            <p class="text-[11px] text-slate-400 mt-0.5">Temp below 7°C</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Shelters at CRITICAL status</p>
           </div>
           <div class="card rounded-2xl p-4">
             <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Supply Hubs</p>
@@ -338,8 +338,8 @@
         <div class="rounded-2xl bg-gradient-to-br from-sky-600 via-blue-700 to-indigo-800 text-white p-6 shadow-xl">
           <div class="flex flex-wrap items-center justify-between gap-4 mb-4">
             <div>
-              <p class="text-xs font-semibold uppercase tracking-wider text-sky-200">AWS Bedrock • Nova 2 Lite</p>
-              <h2 class="text-xl font-extrabold mt-0.5">AI Dispatch Recommendation</h2>
+              <p id="plannerLabel" class="text-xs font-semibold uppercase tracking-wider text-sky-200">AWS Bedrock • Nova 2 Lite, with rule-based fallback</p>
+              <h2 class="text-xl font-extrabold mt-0.5">Dispatch Recommendation</h2>
             </div>
             <button id="dispatchBtn" onclick="generateDispatch()"
               class="px-4 py-2.5 rounded-xl bg-white text-sky-800 hover:bg-sky-50 disabled:opacity-60 text-xs font-bold shadow-md transition">
@@ -347,7 +347,7 @@
             </button>
           </div>
           <p id="aiSummary" class="rounded-xl bg-white/15 backdrop-blur border border-white/20 p-4 text-sm leading-relaxed text-sky-50">
-            "PRIORITY: Dispatch 20 blankets to Railway Station Shelter S1 immediately (5.2°C, out of stock). Route Hub 1 jackets to Kashmiri Gate Shelter S2."
+            Press “Generate AI Dispatch Plan” to build tonight's plan from live shelter needs and hub stock.
           </p>
         </div>
 
@@ -460,6 +460,7 @@
     };
 
     let currentData = { hubs: [], shelters: [], tasks: [] };
+    let planShown = false;
 
     const TAB_META = {
       overview:  ["Coordinator Overview", "Live cold-risk summary and AI-powered blanket dispatch."],
@@ -541,9 +542,15 @@
     function initMap() {
       if (map) return;
       map = L.map('map').setView([28.635, 77.225], 11);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
+      // Hosted over http(s): OpenStreetMap (allowed when the page has a real web address).
+      // Opened as a local file: Esri street map, because OpenStreetMap blocks file:// pages.
+      const hosted = location.protocol.startsWith('http');
+      L.tileLayer(
+        hosted
+          ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+          : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 19, attribution: hosted ? '&copy; OpenStreetMap contributors' : 'Tiles &copy; Esri' }
+      ).addTo(map);
       markersLayer = L.layerGroup().addTo(map);
     }
 
@@ -595,7 +602,19 @@
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({})
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        showToast('✨ AI Dispatch Plan generated by AWS Bedrock!', 'success');
+        const out = await res.json().catch(() => ({}));
+        const made = out.tasks || [];
+        planShown = true;
+        if (made.length) setPlannerLabel(out.source);
+        if (!made.length) {
+          const msg = out.note || 'No new tasks: all current needs are already covered.';
+          showToast(msg, 'info');
+          document.getElementById('aiSummary').textContent = msg;
+        } else {
+          const by = out.source === 'bedrock' ? 'AWS Bedrock (Nova 2 Lite)' : 'the rule-based planner (Bedrock unavailable)';
+          showToast(`✨ ${made.length} delivery task${made.length === 1 ? '' : 's'} created by ${by}`, out.source === 'bedrock' ? 'success' : 'warning');
+          document.getElementById('aiSummary').textContent = made.map(t => t.reason).join(' ');
+        }
         await loadDashboard();
       } catch (err) {
         showToast(`Dispatch failed: ${err.message}`, 'error');
@@ -668,11 +687,11 @@
             <div class="card rounded-2xl p-4">
               <div class="flex items-center justify-between gap-2 mb-2">
                 <span class="badge badge-HUB">Supply Hub</span>
-                <span class="text-xs font-mono text-slate-400">${item.id || ''}</span>
+                <span class="text-xs font-mono text-slate-400">${item.hubId || item.id || ''}</span>
               </div>
-              <h3 class="font-bold text-slate-900 dark:text-white">${item.name || item.id}</h3>
+              <h3 class="font-bold text-slate-900 dark:text-white">${item.name || item.hubId || item.shelterId || item.id}</h3>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-                ${item.blankets ?? 0} Blankets • ${item.jackets ?? 0} Jackets • ${item.meals ?? 0} Meals
+                ${item.blanketsAvailable ?? item.blankets ?? 0} Blankets • ${item.foodAvailable ?? item.meals ?? 0} Food packs
               </p>
             </div>`;
         }
@@ -680,14 +699,31 @@
           <div class="card rounded-2xl p-4">
             <div class="flex items-center justify-between gap-2 mb-2">
               <span class="badge badge-${item._st}">${item._st}</span>
-              <span class="text-xs font-bold text-sky-600 dark:text-sky-400">${item.temp ?? '—'}°C</span>
+              <span class="text-xs font-bold text-sky-600 dark:text-sky-400">${item.tempC ?? item.temp ?? '—'}°C</span>
             </div>
-            <h3 class="font-bold text-slate-900 dark:text-white">${item.name || item.id}</h3>
+            <h3 class="font-bold text-slate-900 dark:text-white">${item.name || item.hubId || item.shelterId || item.id}</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-              Blankets needed: <strong>${item.blanketsNeeded ?? item.need ?? 0}</strong>
+              Blankets needed: <strong>${item.blanketsNeeded ?? item.need ?? 0}</strong> • Food needed: <strong>${item.foodNeeded ?? 0}</strong>
             </p>
           </div>`;
       }).join('') : '<p class="text-sm text-slate-400">No locations match this filter.</p>';
+    }
+
+    function lookupName(list, key, id) {
+      const x = list.find(i => (i[key] || i.id) === id);
+      return x ? (x.name || id) : id;
+    }
+    function taskTitle(t) {
+      if (t.instruction || t.message) return t.instruction || t.message;
+      if (t.itemsAssigned) {
+        return `Deliver ${t.itemsAssigned} from ${lookupName(currentData.hubs, 'hubId', t.hubId)} to ${lookupName(currentData.shelters, 'shelterId', t.shelterId)}`;
+      }
+      return 'Deliver relief supplies';
+    }
+    function taskTemp(t) {
+      if (t.temp != null) return t.temp;
+      const s = currentData.shelters.find(x => (x.shelterId || x.id) === t.shelterId);
+      return s ? (s.tempC ?? s.temp ?? null) : null;
     }
 
     function renderTasks() {
@@ -695,7 +731,7 @@
         const st = String(t.status || 'OPEN').toUpperCase();
         return taskFilter === 'ALL' ? true : st === taskFilter;
       });
-      document.getElementById('tasksList').innerHTML = filtered.length ? filtered.map(t => {
+      document.getElementById('tasksList').innerHTML = filtered.length ? [...filtered].sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99)).map(t => {
         const id = t.taskId || t.id || 'T100';
         const st = String(t.status || 'OPEN').toUpperCase();
         const claimed = st === 'CLAIMED';
@@ -706,8 +742,9 @@
                 <span class="text-xs font-mono text-slate-400">#${id}</span>
                 <span class="badge badge-${st}">${st}</span>
               </div>
-              <p class="text-sm font-bold text-slate-900 dark:text-white">${t.instruction || t.message || 'Deliver relief supplies'}</p>
-              ${t.temp ? `<p class="text-xs text-sky-600 dark:text-sky-400 font-semibold mt-1">Shelter temp: ${t.temp}°C</p>` : ''}
+              <p class="text-sm font-bold text-slate-900 dark:text-white">${taskTitle(t)}</p>
+              ${t.reason ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${t.reason}</p>` : ''}
+              ${taskTemp(t) != null ? `<p class="text-xs text-sky-600 dark:text-sky-400 font-semibold mt-1">Shelter temp: ${taskTemp(t)}°C</p>` : ''}
               ${claimed ? `<p class="text-xs text-emerald-600 dark:text-emerald-400 mt-1">Claimed by ${t.claimedBy || 'Volunteer'}</p>` : ''}
             </div>
             <button onclick="claimTask('${id}')" ${claimed ? 'disabled' : ''}
@@ -728,7 +765,7 @@
         const st = getStatus(s);
         const color = st === 'CRITICAL' ? '#ef4444' : st === 'MODERATE' ? '#f59e0b' : '#10b981';
         L.circleMarker([lat, lng], { radius: 10, color: '#fff', weight: 2, fillColor: color, fillOpacity: 0.95 })
-          .bindPopup(`<strong>${s.name || s.id}</strong><br>${st} • ${s.temp ?? '—'}°C`).addTo(markersLayer);
+          .bindPopup(`<strong>${s.name || s.id}</strong><br>${st} • ${s.tempC ?? s.temp ?? '—'}°C`).addTo(markersLayer);
         bounds.push([lat, lng]);
       });
       currentData.hubs.forEach(h => {
@@ -739,6 +776,14 @@
         bounds.push([lat, lng]);
       });
       if (bounds.length) map.fitBounds(bounds, { padding: [36, 36] });
+    }
+
+    function setPlannerLabel(source) {
+      const el = document.getElementById('plannerLabel');
+      if (!el) return;
+      el.textContent = source === 'bedrock' ? 'AWS Bedrock • Nova 2 Lite'
+        : source === 'fallback' ? 'Rule-based planner • Bedrock fallback'
+        : 'AWS Bedrock • Nova 2 Lite, with rule-based fallback';
     }
 
     function renderAll() {
@@ -753,6 +798,14 @@
       renderLocations();
       renderTasks();
       renderMap();
+      if (!isDemoMode && !planShown) {
+        const top = tasks.filter(t => ['OPEN', 'CLAIMED'].includes(String(t.status || '').toUpperCase()))
+          .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99)).slice(0, 3).map(t => t.reason).filter(Boolean);
+        if (top.length) {
+          document.getElementById('aiSummary').textContent = top.join(' ');
+          setPlannerLabel(top.some(r => /fallback planner/i.test(r)) ? 'fallback' : 'bedrock');
+        }
+      }
     }
 
     createSnow();
