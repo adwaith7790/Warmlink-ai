@@ -65,9 +65,10 @@ curl -X POST [https://rdtmpsi62oa2pnsp7g2pmaloie0baxut.lambda-url.ap-southeast-2
 ## Team
 - **Sreya** — Cloud Infrastructure & Core Backend (`AWS Lambda`, `DynamoDB`, Function URL)
 - **Gayatri** — AI Prompt Engineering, Seed Data & Fallback Logic (`Bedrock Nova 2 Lite`)
-- **Adwaith** — Frontend & Live Dashboard UI
-- **Parthiv** — Repo Setup, QA Testing, Docs & Pitch Demo
+- **Adwaith** — Repo Setup, QA Testing, Docs & Pitch Demo
+- **Parthiv** — Frontend & Live Dashboard UI
 
 ## AI Tools Used
 - **Amazon Bedrock (`global.amazon.nova-2-lite-v1:0`)** inside the application for dispatch plan generation.
 - **Google Gemini** for architecture planning, documentation drafting, and debugging assistance.
+-claude for architecture planning
