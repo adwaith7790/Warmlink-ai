@@ -1,0 +1,13 @@
+{
+  "shelters": [
+    { "shelterId": "S1", "name": "Railway Station Night Shelter", "lat": 11.0018, "lng": 76.9628, "tempC": 9, "status": "CRITICAL", "blanketsNeeded": 35, "foodNeeded": 50 },
+    { "shelterId": "S2", "name": "Gandhipuram Bus Stand Camp", "lat": 11.0168, "lng": 76.9674, "tempC": 10, "status": "CRITICAL", "blanketsNeeded": 25, "foodNeeded": 30 },
+    { "shelterId": "S3", "name": "Town Hall Community Hall", "lat": 10.9955, "lng": 76.9598, "tempC": 13, "status": "MODERATE", "blanketsNeeded": 10, "foodNeeded": 15 },
+    { "shelterId": "S4", "name": "Peelamedu Relief Center", "lat": 11.0283, "lng": 77.0028, "tempC": 16, "status": "SAFE", "blanketsNeeded": 0, "foodNeeded": 5 }
+  ],
+  "hubs": [
+    { "hubId": "H1", "name": "RS Puram Donation Hub", "lat": 11.0086, "lng": 76.9502, "blanketsAvailable": 50, "foodAvailable": 60 },
+    { "hubId": "H2", "name": "Saibaba Colony Youth Center", "lat": 11.0245, "lng": 76.9412, "blanketsAvailable": 30, "foodAvailable": 45 }
+  ],
+  "tasks": []
+}
